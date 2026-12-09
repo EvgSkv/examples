@@ -1,4 +1,1 @@
-# c.l
-Out(x: 1, y: 2);
-
-StudioRender([{table: Out}]);
+C(i) ++= "c" :- i in Range(10), j in Range(i);
