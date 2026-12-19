@@ -72,16 +72,26 @@ def typo(v):
         return v[:i] + v[i + 1:]                     # deletion
     return v[:i] + v[i] + v[i:]                      # doubling
 
-NOISE_SEM, NOISE_TYPO = 0.15, 0.15
-def noisy(v):
+# Sources with different honesty: err = chance to corrupt a cell;
+# half of corruptions are lies (another entity's value), half typos
+# or paraphrases. Trust must be learned, Stefania-style.
+SOURCES = [('crm', 0.05), ('billing', 0.15), ('excel', 0.35)]
+col_pool = {}
+def noisy(v, err, j):
     if not v:
         return v
     r = rng.random()
-    if r < NOISE_SEM:
+    if r >= err:
+        return v
+    if r < err * 0.5:
+        pool = col_pool.get(j)
+        if pool is None:
+            pool = col_pool[j] = sorted({row[j] for row in base if row[j]})
+        lie = rng.choice(pool)
+        return lie if lie != v else typo(v)
+    if r < err * 0.75:
         return paraphrase(v)
-    if r < NOISE_SEM + NOISE_TYPO:
-        return typo(v)
-    return v
+    return typo(v)
 
 # ---- Fragments: overlapping column subsets per entity ----
 # person_id is a join key the sources privately knew; it does NOT
@@ -97,18 +107,21 @@ for e, row in enumerate(base):
         start = rng.randrange(len(cols))
         width = rng.randint(4, 6)
         chosen = {cols[(start + d) % len(cols)] for d in range(width)}
+        sname, serr = SOURCES[rng.randrange(len(SOURCES))]
         frag = ['' for _ in VISIBLE]
         for j in chosen:
-            frag[j] = noisy(row[j])
-        fragments.append((e, frag))
+            frag[j] = noisy(row[j], serr, j)
+        fragments.append((e, sname, frag))
 
 order = list(range(len(fragments)))
 rng.shuffle(order)
 tuple_entity = {}
+tuple_source = {}
 rows_out = []
 for new_idx, old_idx in enumerate(order):
-    e, frag = fragments[old_idx]
+    e, sname, frag = fragments[old_idx]
     tuple_entity[new_idx] = e
+    tuple_source[new_idx] = sname
     rows_out.append(frag)
 print('fragments:', len(rows_out))
 
@@ -135,6 +148,20 @@ for ms in ent_members.values():
             pairs.append([ms[i], ms[j]])
 with open(os.path.join(OUT_DIR, 'pairwise.txt'), 'w') as f:
     f.write(json.dumps(pairs))
+
+with open(os.path.join(OUT_DIR, 'source.csv'), 'w', newline='') as f:
+    w = csv.writer(f)
+    w.writerow(['r', 's'])
+    for idx in range(len(rows_out)):
+        w.writerow([idx, tuple_source[idx]])
+with open(os.path.join(OUT_DIR, 'truth.csv'), 'w', newline='') as f:
+    w = csv.writer(f)
+    w.writerow(['r', 'f', 'v'])
+    for idx in range(len(rows_out)):
+        row = base[tuple_entity[idx]]
+        for j in VISIBLE:
+            if row[j]:
+                w.writerow([idx, header[j], row[j]])
 
 nsets = sum(1 for ms in ent_members.values() if len(ms) > 1)
 print('sets:', nsets, 'pairs (incl self):', len(pairs))

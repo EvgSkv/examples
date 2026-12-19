@@ -56,6 +56,10 @@ print('candidates:', len(cand), flush=True)
 
 # Set-level connectivity check of the candidate graph.
 gold_sets = [ast.literal_eval(l) for l in open(DATA + '/integrable_sets.txt') if l.strip()]
+tuple_entity_of = {i: i for i in range(n)}
+for si, s in enumerate(gold_sets):
+    for x in s:
+        tuple_entity_of[x] = n + si
 par = list(range(n))
 def find(x):
     while par[x] != x:
@@ -144,6 +148,31 @@ con.register('lab_df', pd.DataFrame(label_rows, columns=['pair', 'y', 'split']))
 con.sql('CREATE OR REPLACE TABLE label AS SELECT * FROM lab_df')
 con.register('edge_df', pd.DataFrame(edge_rows, columns=['pair', 'a', 'b']))
 con.sql('CREATE OR REPLACE TABLE candedge AS SELECT * FROM edge_df')
+
+# S3 inputs when the benchmark carries sources and truth.
+import os
+if os.path.exists(DATA + '/source.csv'):
+    src_df = pd.read_csv(DATA + '/source.csv')
+    con.register('src_df', src_df)
+    con.sql('CREATE OR REPLACE TABLE source AS SELECT * FROM src_df')
+    cell_rows = []
+    for i, t in enumerate(tuples):
+        for j in range(len(header)):
+            nv = norm(t[j])
+            if nv:
+                cell_rows.append((i, header[j], nv))
+    con.register('cell_df', pd.DataFrame(cell_rows, columns=['r', 'f', 'v']))
+    con.sql('CREATE OR REPLACE TABLE cell AS SELECT * FROM cell_df')
+    tr_df = pd.read_csv(DATA + '/truth.csv')
+    vrng = random.Random(7)
+    ent_split = {e: ('train' if vrng.random() < 0.3 else 'test')
+                 for e in sorted({tuple_entity_of[i] for i in range(n)})}
+    ver_rows = [(int(r.r), str(r.f), norm(str(r.v)),
+                 ent_split[tuple_entity_of[int(r.r)]])
+                for r in tr_df.itertuples()]
+    con.register('ver_df', pd.DataFrame(ver_rows, columns=['r', 'f', 'v', 'split']))
+    con.sql('CREATE OR REPLACE TABLE verified AS SELECT * FROM ver_df')
+    print('S3 tables: cells', len(cell_rows), 'verified', len(ver_rows), flush=True)
 con.close()
 tr = [(y, s) for _, y, s in label_rows]
 print('train pos/neg:', sum(1 for y, s in tr if s == 'train' and y),

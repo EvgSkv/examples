@@ -59,3 +59,54 @@ if nn and mm:
 else:
     sim = 0.0
 print('sets: gt=%d pred=%d Similarity=%.3f' % (nn, mm, sim))
+
+
+# ---- S3: conflict resolution accuracy on pure components ----
+try:
+    golden = {(int(r[0]), str(r[1])): str(r[2]) for r in
+              con.sql('SELECT e, f, v FROM golden_out').fetchall()}
+    votes = {}
+    for r, s, f, v, e in con.sql(
+        'SELECT c.r, s.s, c.f, c.v, co.c FROM cell c '
+        'JOIN source s ON s.r = c.r '
+        'JOIN component_out co ON co.r = c.r').fetchall():
+        votes.setdefault((int(e), str(f)), []).append((int(r), str(v)))
+    truth = {(int(r[0]), str(r[1])): str(r[2]) for r in
+             con.sql("SELECT r, f, v FROM verified WHERE split = 'test'").fetchall()}
+    comp_rows = {}
+    for r, c in con.sql('SELECT r, c FROM component_out').fetchall():
+        comp_rows.setdefault(int(c), []).append(int(r))
+    # pure component: all member rows belong to one gold set
+    row_set = {}
+    for si, s in enumerate(gt_sets):
+        for x in s:
+            row_set[x] = si
+    total = both_right = ours_right = maj_right = 0
+    from collections import Counter
+    for (e, f), claims in votes.items():
+        vals = {v for _, v in claims}
+        if len(vals) < 2:
+            continue  # no conflict
+        members = comp_rows.get(e, [])
+        gsets = {row_set.get(r, -1 - r) for r in members}
+        if len(gsets) != 1:
+            continue  # impure component: an S2 error, not S3's
+        tv = None
+        for r in members:
+            if (r, f) in truth:
+                tv = truth[(r, f)]
+                break
+        if tv is None:
+            continue
+        total += 1
+        maj = Counter(v for _, v in claims).most_common(1)[0][0]
+        ours = golden.get((e, f))
+        ours_right += (ours == tv)
+        maj_right += (maj == tv)
+    if total:
+        print('conflicts on pure components: %d | trust-fusion acc %.3f | majority acc %.3f'
+              % (total, ours_right / total, maj_right / total))
+    tr = con.sql('SELECT s, trust FROM trust_out ORDER BY s').fetchall()
+    print('learned trust:', ', '.join('%s=%.2f' % (s, t) for s, t in tr))
+except Exception as ex:
+    print('S3 metrics skipped:', ex)

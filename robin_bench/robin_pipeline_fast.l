@@ -35,9 +35,10 @@ TestScores(pair:, y:, score: Match(pair)) :-
   rb.label(pair:, y:, split: "test");
 
 # ------------- S2 (rules): components of Match > 0.5 -------------
-E(a, b) distinct :- rb.candedge(pair:, a:, b:), Match(pair) > 0.97;
+E(a, b) distinct :-
+  rb.candedge(pair:, a:, b:), a ~ Num, b ~ Num, Match(pair) > 0.97;
 E(b, a) distinct :- E(a, b);
-Node(r) :- rb.record(r:);
+Node(r) distinct :- rb.record(r:), r ~ Num;
 
 @Recursive(CC, 100, mode: "socratic");
 CC(a) Min= a :- Node(a);
@@ -47,7 +48,44 @@ CC(a) Min= CC(CC(a));
 @Ground(Component, "rb.component_out");
 Component(r:, c: CC(r)) :- Node(r);
 
+
+# ------------- S3 (learned): source trust from verified cells -------------
+SourceT(r, s) distinct :- rb.source(r:, s:), r ~ Num, s ~ Str;
+CellT(r, f, v) distinct :- rb.cell(r:, f:, v:), r ~ Num, f ~ Str, v ~ Str;
+SourceName(s) distinct :- SourceT(r, s);
+VerifiedT(r, f, v) distinct :-
+  rb.verified(r:, f:, v:, split: "train"), r ~ Num, f ~ Str, v ~ Str;
+
+HasClaim(r, f, s) distinct :-
+  VerifiedT(r, f, v), SourceT(r, s), CellT(r, f, v2);
+ClaimHit(r, f, s) Max= 0.0 :- HasClaim(r, f, s);
+ClaimHit(r, f, s) Max= 1.0 :-
+  VerifiedT(r, f, v), SourceT(r, s), CellT(r, f, v);
+
+# Trust = learned probability that the source tells the truth.
+TrustLogit(s) = 0.0 :- SourceName(s);
+Reliability(s) = 1.0 / (1.0 + Exp(0.0 - TrustLogit(s)));
+Loss2() += 0.0 - ClaimHit(r, f, s) * Log(Reliability(s) + 0.0001)
+    - (1.0 - ClaimHit(r, f, s)) * Log(1.0 - Reliability(s) + 0.0001) :-
+  HasClaim(r, f, s);
+@NeuralTarget(Loss2, learn: [TrustLogit], precision: "float32",
+              steps: 300, learning_rate: 0.2, optimizer: "adam");
+
+# ------------- S4 (rules): golden records by log-odds voting -------------
+Trust(s) = Log((Reliability(s) + 0.001) / (1.0 - Reliability(s) + 0.001));
+EClaim(e, s, f, v) distinct :-
+  e == CC(r), SourceT(r, s), CellT(r, f, v);
+Votes(e, f, v) += Trust(s) :- EClaim(e, s, f, v);
+Resolved(e, f) ArgMax= v -> Votes(e, f, v);
+@Ground(TrustOut, "rb.trust_out");
+TrustOut(s:, trust: Reliability(s)) :- SourceName(s);
+@Ground(Golden, "rb.golden_out");
+Golden(e:, f:, v:) :- Resolved(e, f) == v;
+
 # Readers force the grounded tables to materialize.
 TestedCount() += 1 :- TestScores(pair:, y:, score:);
 ComponentCount() += 1 :- Component(r:, c:);
-Done(tested: TestedCount(), components: ComponentCount());
+GoldenCount() += 1 :- Golden(e:, f:, v:);
+TrustCount() += 1 :- TrustOut(s:, trust:);
+Done(tested: TestedCount(), components: ComponentCount(),
+     golden: GoldenCount(), sources: TrustCount());
