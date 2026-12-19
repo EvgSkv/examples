@@ -1,0 +1,53 @@
+# Stefania's integration pipeline on a Robin dataset.
+# S1 learns pairwise integrability over hand features; S2 builds the
+# integrable sets as connected components of Match > 0.5 over blocking
+# edges, by the three-line Liu-Tarjan algorithm P in socratic mode.
+# Results are written back into the dataset's duckdb for evaluate.py.
+@Engine("duckdb");
+
+@AttachDatabase("rb", "robin_B1.duckdb");
+
+# Typed wrappers: externals in the learning cone need signatures.
+PairT(p) distinct :- rb.pairnode(pair: p), p ~ Num;
+FeatureT(p, f, v) distinct :-
+  rb.feature(pair: p, f: f, v: v), p ~ Num, f ~ Str, v ~ Num;
+FeatureName(f) distinct :- FeatureT(p, f, v);
+
+# ------------- S1 (learned) -------------
+W(f) = 0.0 :- FeatureName(f);
+Bias() = 0.0;
+Logit(pair) += Bias() :- PairT(pair);
+Logit(pair) += W(f) * v :- FeatureT(pair, f, v);
+Match(pair) = 1.0 / (1.0 + Exp(0.0 - Logit(pair)));
+
+TrainPos(p) distinct :- rb.label(pair: p, y: 1, split: "train"), p ~ Num;
+TrainNeg(p) distinct :- rb.label(pair: p, y: 0, split: "train"), p ~ Num;
+
+Loss() += 0.0 - 10.0 * Log(Match(pair) + 0.0001) :- TrainPos(pair);
+Loss() += 0.0 - Log(1.0 - Match(pair) + 0.0001) :- TrainNeg(pair);
+@NeuralTarget(Loss, learn: [W, Bias], precision: "float32",
+              steps: 800, learning_rate: 0.1, optimizer: "adam");
+
+LearnedWeights(feature: f, weight: Round(W(f), 3)) :- FeatureName(f);
+
+@Ground(TestScores, "rb.test_scores");
+TestScores(pair:, y:, score: Match(pair)) :-
+  rb.label(pair:, y:, split: "test");
+
+# ------------- S2 (rules): components of Match > 0.5 -------------
+E(a, b) distinct :- rb.candedge(pair:, a:, b:), Match(pair) > 0.97;
+E(b, a) distinct :- E(a, b);
+Node(r) :- rb.record(r:);
+
+@Recursive(CC, 100, mode: "socratic");
+CC(a) Min= a :- Node(a);
+CC(CC(a)) Min= CC(b) :- E(a, b);
+CC(a) Min= CC(CC(a));
+
+@Ground(Component, "rb.component_out");
+Component(r:, c: CC(r)) :- Node(r);
+
+# Readers force the grounded tables to materialize.
+TestedCount() += 1 :- TestScores(pair:, y:, score:);
+ComponentCount() += 1 :- Component(r:, c:);
+Done(tested: TestedCount(), components: ComponentCount());
