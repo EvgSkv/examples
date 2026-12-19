@@ -28,14 +28,16 @@ Files:
 The benchmark also carries sources and conflicts: every fragment
 comes from crm (5% corrupted cells), billing (15%) or excel (35%),
 half of the corruption being plain lies (another entity's value), so
-stage S3 learns source trust (a second @NeuralTarget) from a sample
-of verified cells (`source.csv`, `truth.csv`), and S4 resolves golden
-records by log-odds voting.
+stage S3 learns source trust (a second @NeuralTarget, softmax fusion
+likelihood) from a sample of verified cells (`source.csv`,
+`truth.csv`), and S4 resolves golden records by trust voting. The
+contested cells are renumbered into dense integers by rules, so the
+neural cone is a few thousand cells; strings never enter tensors.
 
 Numbers on B1 (threshold 0.97): pairwise P=0.885 R=0.450 F1=0.597,
-set similarity 0.378; learned trust crm=0.97 billing=0.89 excel=0.73
-(generator profile: 5/15/35%); on contested cells trust-fusion 0.685
-vs plain majority 0.612. For scale: the paper reports hours per stage
+set similarity 0.378; learned trust ordering crm > billing >> excel (generator profile:
+5/15/35% corruption); on contested cells trust-fusion 0.720 vs plain
+majority 0.612; full run peaks at 1.2GB RAM. For scale: the paper reports hours per stage
 on a 4090 at comparable sizes; this pipeline is minutes on a laptop
 CPU, and stage S2 is seconds.
 

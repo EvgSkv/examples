@@ -53,36 +53,52 @@ Entity(r) Min= s :- Linked(r, s);
 Component(r:, c: Entity(r)) :- Node(r);
 
 
-# ------------- S3 (learned): source trust from verified cells -------------
+# ------------- S3 (learned): source trust, Stefania's softmax -------------
+# The loss only needs the contested verified cells, so they are
+# renumbered by rules into dense integers: cell i, value slot j.
+# The neural cone then lives on a tiny i x j tensor; strings stay in SQL.
 SourceT(r, s) distinct :- rb.source(r:, s:), r ~ Num, s ~ Str;
 CellT(r, f, v) distinct :- rb.cell(r:, f:, v:), r ~ Num, f ~ Str, v ~ Str;
 SourceName(s) distinct :- SourceT(r, s);
 VerifiedT(r, f, v) distinct :-
   rb.verified(r:, f:, v:, split: "train"), r ~ Num, f ~ Str, v ~ Str;
 
-HasClaim(r, f, s) distinct :-
-  VerifiedT(r, f, v), SourceT(r, s), CellT(r, f, v2);
-ClaimHit(r, f, s) Max= 0.0 :- HasClaim(r, f, s);
-ClaimHit(r, f, s) Max= 1.0 :-
-  VerifiedT(r, f, v), SourceT(r, s), CellT(r, f, v);
-
-# Trust = learned probability that the source tells the truth.
-TrustLogit(s) = 0.0 :- SourceName(s);
-Reliability(s) = 1.0 / (1.0 + Exp(0.0 - TrustLogit(s)));
-Loss2() += 0.0 - ClaimHit(r, f, s) * Log(Reliability(s) + 0.0001)
-    - (1.0 - ClaimHit(r, f, s)) * Log(1.0 - Reliability(s) + 0.0001) :-
-  HasClaim(r, f, s);
-@NeuralTarget(Loss2, learn: [TrustLogit], precision: "float32",
-              steps: 300, learning_rate: 0.2, optimizer: "adam");
-
-# ------------- S4 (rules): golden records by log-odds voting -------------
-Trust(s) = Log((Reliability(s) + 0.001) / (1.0 - Reliability(s) + 0.001));
 EClaim(e, s, f, v) distinct :-
   e == Entity(r), SourceT(r, s), CellT(r, f, v);
+VKey(e, f, v) distinct :- EClaim(e, s, f, v);
+
+# Train cells: verified, contested, and the true value is claimed.
+TrainCell(e, f) distinct :-
+  VerifiedT(r, f, v), e == Entity(r),
+  VKey(e, f, v), VKey(e, f, v2), v2 != v;
+CellId(e, f) += 0 :- TrainCell(e, f);
+CellId(e, f) += 1 :- TrainCell(e, f), TrainCell(e2, f2), e2 < e;
+CellId(e, f) += 1 :- TrainCell(e, f), TrainCell(e, f2), f2 < f;
+SlotId(e, f, v) += 0 :- TrainCell(e, f), VKey(e, f, v);
+SlotId(e, f, v) += 1 :-
+  TrainCell(e, f), VKey(e, f, v), VKey(e, f, v2), v2 < v;
+
+ClaimT(i, j, s) distinct :-
+  TrainCell(e, f), EClaim(e, s, f, v),
+  i == CellId(e, f), j == SlotId(e, f, v);
+SlotT(i, j) distinct :- ClaimT(i, j, s);
+TrueSlotT(i, j) distinct :-
+  VerifiedT(r, f, v), e == Entity(r), TrainCell(e, f), VKey(e, f, v),
+  i == CellId(e, f), j == SlotId(e, f, v);
+
+Trust(s) = 1.0 :- SourceName(s);
+Votes2(i, j) += Trust(s) :- ClaimT(i, j, s);
+Norm2(i) += Exp(Votes2(i, j)) :- SlotT(i, j);
+Loss2() += 0.0 - Log(Exp(Votes2(i, j)) / Norm2(i) + 0.0001) :-
+  TrueSlotT(i, j);
+@NeuralTarget(Loss2, learn: [Trust], precision: "float32",
+              steps: 300, learning_rate: 0.2, optimizer: "adam");
+
+# ------------- S4 (rules): golden records by trust voting -------------
 Votes(e, f, v) += Trust(s) :- EClaim(e, s, f, v);
 Resolved(e, f) ArgMax= v -> Votes(e, f, v);
 @Ground(TrustOut, "rb.trust_out");
-TrustOut(s:, trust: Reliability(s)) :- SourceName(s);
+TrustOut(s:, trust: Trust(s)) :- SourceName(s);
 @Ground(Golden, "rb.golden_out");
 Golden(e:, f:, v:) :- Resolved(e, f) == v;
 
