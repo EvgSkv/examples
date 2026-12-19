@@ -16,9 +16,13 @@ Files:
 - `prepare_plm.py` - perception: MiniLM tuple embeddings -> kNN
   candidates + pair features into a duckdb (`robin_B1.duckdb`).
 - `robin_pipeline.l` - the Logica pipeline: S1 learns pair matching
-  (@NeuralTarget logistic over features), S2 builds integrable sets as
-  connected components by the three-line Liu-Tarjan program in
-  socratic mode. Writes `test_scores` and `component_out` back.
+  (@NeuralTarget logistic over features), S2 names each integrable set
+  by its smallest linked record (transitive closure by rules). Writes
+  `test_scores` and `component_out` back.
+- `robin_pipeline_fast.l` - same pipeline, same answer, but S2 is the
+  three-line Liu-Tarjan connected components in socratic mode:
+  O(log n) rounds, seconds on 100k-node graphs. One semantics, two
+  execution strategies.
 - `evaluate.py` - closure-aware pairwise P/R/F1 + Hungarian similarity.
 
 Numbers on B1 (threshold 0.97): pairwise P=0.954 R=0.523 F1=0.675,

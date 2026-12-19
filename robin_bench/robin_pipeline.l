@@ -39,13 +39,17 @@ E(a, b) distinct :- rb.candedge(pair:, a:, b:), Match(pair) > 0.97;
 E(b, a) distinct :- E(a, b);
 Node(r) :- rb.record(r:);
 
-@Recursive(CC, 100, mode: "socratic");
-CC(a) Min= a :- Node(a);
-CC(CC(a)) Min= CC(b) :- E(a, b);
-CC(a) Min= CC(CC(a));
+# Stefania's S2 verbatim: records are integrable when linked through
+# matches; an integrable set is named by its smallest record.
+@Recursive(Linked, 30);
+Linked(a, b) distinct :- E(a, b);
+Linked(a, c) distinct :- Linked(a, b), E(b, c);
+
+Entity(r) Min= r :- Node(r);
+Entity(r) Min= s :- Linked(r, s);
 
 @Ground(Component, "rb.component_out");
-Component(r:, c: CC(r)) :- Node(r);
+Component(r:, c: Entity(r)) :- Node(r);
 
 # Readers force the grounded tables to materialize.
 TestedCount() += 1 :- TestScores(pair:, y:, score:);
