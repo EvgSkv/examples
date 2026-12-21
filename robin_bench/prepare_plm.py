@@ -42,17 +42,24 @@ for t in tuples:
 emb = model.encode(texts, batch_size=128, show_progress_bar=False,
                    normalize_embeddings=True)
 emb = np.asarray(emb, dtype=np.float32)
+import time as _t
 print('embeddings:', emb.shape, flush=True)
 
-# ---- Candidates: embedding kNN ----
+# ---- Candidates: embedding kNN, in row blocks ----
+import time
+t0 = time.time()
 K = 25
-sims = emb @ emb.T
-np.fill_diagonal(sims, -1)
+B = 1024
 cand = set()
-for i in range(n):
-    for j in np.argpartition(-sims[i], K)[:K]:
-        cand.add((min(i, int(j)), max(i, int(j))))
-print('candidates:', len(cand), flush=True)
+for start in range(0, n, B):
+    block = emb[start:start + B] @ emb.T
+    for bi in range(block.shape[0]):
+        i = start + bi
+        row = block[bi]
+        row[i] = -1
+        for j in np.argpartition(-row, K)[:K]:
+            cand.add((min(i, int(j)), max(i, int(j))))
+print('candidates:', len(cand), 'in %.0fs' % (time.time() - t0), flush=True)
 
 # Set-level connectivity check of the candidate graph.
 gold_sets = [ast.literal_eval(l) for l in open(DATA + '/integrable_sets.txt') if l.strip()]
@@ -99,6 +106,12 @@ def feats(a, b):
     m = len(header)
     out['both'] = both / m
     out['agree'] = agree / max(1, both)
+    # Per-attribute verdicts: an exact match and a mismatch are
+    # different signals per column (a second is not a typo).
+    for j2 in range(len(header)):
+        va2, vb2 = norm(ta[j2]), norm(tb[j2])
+        if va2 and vb2:
+            out[('eq_' if va2 == vb2 else 'ne_') + header[j2]] = 1.0
     out['fuzzy'] = fuzzy / max(1, both)
     out['conflict'] = conflict / max(1, both)
     out['complement'] = one_sided / m

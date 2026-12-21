@@ -1,0 +1,6 @@
+{"date": "2026-12-19", "bench": "B1_ldbc_1200", "variant": "thr=0.5", "P": 0.051, "R": 0.826, "F1": 0.095, "Sim": 0.106}
+{"date": "2026-12-19", "bench": "B1_ldbc_1200", "variant": "thr=0.9", "P": 0.531, "R": 0.611, "F1": 0.568, "Sim": 0.354}
+{"date": "2026-12-19", "bench": "B1_ldbc_1200", "variant": "thr=0.97", "P": 0.954, "R": 0.523, "F1": 0.675, "Sim": 0.433}
+{"date": "2026-12-19", "bench": "B1v2_sources", "variant": "stefania thr=0.97 two targets", "P": 0.885, "R": 0.450, "F1": 0.597, "Sim": 0.378, "conflicts": 232, "fusion_acc": 0.685, "majority_acc": 0.612, "trust": {"crm": 0.97, "billing": 0.89, "excel": 0.73}}
+{"date": "2026-12-19", "bench": "B1v2_sources", "variant": "stefania softmax compact-cone thr=0.97", "P": 0.885, "R": 0.450, "F1": 0.597, "Sim": 0.378, "conflicts": 232, "fusion_acc": 0.720, "majority_acc": 0.612, "peak_mem_gb": 1.2, "trust": {"crm": 0.73, "billing": 0.64, "excel": 0.18}}
+{"date": "2026-12-20", "bench": "B2_sf1_comments_98k", "variant": "listing+agreed-edit thr=0.9999 per-attr features", "P": 0.998, "R": 0.700, "F1": 0.823, "Sim": 0.659, "conflicts": 18562, "fusion_acc": 0.762, "majority_acc": 0.674, "trust": {"crm": 3.13, "billing": 2.13, "excel": 1.23}, "time_perception_s": 261, "time_pipeline_s": 317}

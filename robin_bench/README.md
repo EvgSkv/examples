@@ -54,3 +54,37 @@ Run locally:
 In Logica Studio: mount this repo; `robin_B1.duckdb` appears as a
 database (one-way mirror: repo -> studio) and `robin_pipeline.l`
 attaches it by relative path.
+
+
+## B2: the paper listing at the paper's scale
+
+`B2/` is the honest large benchmark: 35 000 entities (LDBC SF1
+comments joined with author and place), 98 008 fragments, every
+fragment carries identifying columns (full-precision `created` +
+`author_last`), sources crm / billing / excel corrupt 5 / 15 / 35
+percent of their cells, half of the corruption being lies.
+
+`listing_scale.l` is the paper's Listing 1 with the agreed scale
+edit (see `listing_scale.html` for the highlighted diff): the
+quadratic transitive closure removed, the loss reads Match directly
+(10x weight on positives), S2 is the same Min-over-neighbours as
+recursive label propagation, both targets run with `sparse: true`,
+edge threshold 0.9999 picked from the measured score tail (2 false
+positives per 732k held-out negatives; at 0.5 single-linkage
+percolates through ~2600 false bridges).
+
+Numbers on B2 (full run ~10 minutes on a laptop CPU, DISALLOW_DENSE=1
+confirms nothing densifies): pairwise P=0.998 R=0.700 F1=0.823,
+set Similarity=0.659; learned trust crm > billing > excel, trust
+fusion resolves contested cells at 0.762 vs 0.674 for plain majority.
+Perception lessons that made clustering work are written into
+`prepare_plm.py`: per-attribute eq_/ne_ features (a neighbouring
+second is not a typo) next to the aggregate ones.
+
+    python3 bench_gen_sf1.py B2 35000      # or use the committed B2/
+    python3 prepare_plm.py B2 robin_B2.duckdb   # ~4 min, rebuilds the db
+    DISALLOW_DENSE=1 JAX_PLATFORMS=cpu python3 logica.py listing_scale.l run Done
+    python3 evaluate.py robin_B2.duckdb B2
+
+`results.jsonl` keeps every measurement of this campaign, including
+the failures (the 102 GiB OOM of the verbatim quadratic S2 among them).
