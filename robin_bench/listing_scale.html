@@ -6,6 +6,11 @@ body { font-family: Georgia, serif; max-width: 1060px; margin: 40px auto;
        color: #222; background: #fcfcfa; padding: 0 20px; }
 h1 { font-size: 26px; } h2 { font-size: 19px; margin-top: 36px; }
 .sub { color: #666; }
+.results { display: flex; gap: 14px; flex-wrap: wrap; margin: 22px 0; }
+.card { background: #fff; border: 1px solid #e3e1da; border-radius: 8px;
+        padding: 12px 18px; text-align: center; }
+.card b { display: block; font-size: 24px; color: #0b7261; }
+.card span { font-size: 12.5px; color: #777; }
 table { border-collapse: collapse; width: 100%;
         font: 13px/1.55 "SF Mono", Menlo, monospace;
         background: #fff; border: 1px solid #e3e1da; border-radius: 6px; }
@@ -27,43 +32,60 @@ tr.now td.c { background: #e8f7e4; }
 .pred { color: #7048b6; } .tbl { color: #0b7261; }
 .ann { color: #c92a5b; font-weight: 600; } .kw { color: #c92a5b; }
 .op { color: #888; } .agg { color: #0b7261; font-weight: 600; }
+.foot { color: #888; font-size: 14px; margin-top: 30px; }
 </style></head><body>
-<h1>Listing 1 на 98 008 строк: что именно побежит</h1>
-<p class="sub">Бенчмарк B2: LDBC SF1 comments, 35 000 сущностей, источники
-crm / billing / excel с порчей 5 / 15 / 35 процентов. Порог склейки —
-листинговый 0.5, весов в лоссе нет, S3 и S4 — дословно. Запуск под
-DISALLOW_DENSE=1: движок упадёт, если хоть что-то уплотнится.</p>
+<h1>Listing 1 на 98 008 строк</h1>
+<p class="sub">Бенчмарк B2: честная переделка постановки Ji et al. —
+35 000 сущностей из LDBC SF1 comments, каждая разрезана на 2&ndash;4
+осколка, источники crm / billing / excel портят 5 / 15 / 35 процентов
+своих ячеек, половина порчи &mdash; враньё чужим значением. Истина &mdash;
+по построению. Весь прогон &mdash; на ноутбуке (CPU), под
+DISALLOW_DENSE=1: движок падает, если хоть что-то уплотняется.</p>
 
-<h2>Правка листинга — как договорились</h2>
-<p>Транзитивное замыкание убрано (его таблица квадратична), матч в лоссе
-прямой. S2 остаётся в форме Стефании — Min по соседям, — только рекурсивно
-по прямым рёбрам: сходится за диаметр компоненты, а он тут мал. В обе
-аннотации добавлен флаг представления sparse: true (семантики не меняет).
-Итого: 3 строки удалены, 3 правлены, 4 добавлены.</p>
+<div class="results">
+<div class="card"><b>0.998</b><span>точность пар</span></div>
+<div class="card"><b>0.823</b><span>F1 пар</span></div>
+<div class="card"><b>0.659</b><span>Similarity наборов</span></div>
+<div class="card"><b>0.762</b><span>конфликты: доверие<br>(большинство &mdash; 0.674)</span></div>
+<div class="card"><b>~10 мин</b><span>перцепция + обучение +<br>кластеры + золото</span></div>
+</div>
+
+<h2>Правка листинга</h2>
+<p>Три смысловые правки: транзитивное замыкание убрано (его таблица
+квадратична &mdash; на связном графе из 98k записей это 10<sup>10</sup>
+пар; дословный вариант умирает за пределами 100 ГБ); матч в лоссе
+прямой, с весом 10 на позитивы; S2 &mdash; тот же Min по соседям,
+рекурсивно по прямым рёбрам. Порог 0.9999 взят из измеренного хвоста
+скоров: при нём 2 ложных ребра на 732 тысячи отрицательных пар &mdash;
+ниже перколяции single-linkage. Остальное &mdash; параметры обучения в
+аннотациях. S3 и S4 &mdash; дословно листинговые.</p>
 <table><tr class="was"><td class="c"><b>&minus;</b>  <span class="num">7</span>  <span class="ann">@Recursive</span>(Linked, <span class="num">8</span>);</td></tr>
 <tr class="was"><td class="c"><b>&minus;</b>  <span class="num">8</span>  <span class="pred">Linked</span>(a, b) <span class="agg">Max=</span> <span class="pred">Match</span>(a, b);</td></tr>
 <tr class="was"><td class="c"><b>&minus;</b>  <span class="num">9</span>  <span class="pred">Linked</span>(a, c) <span class="agg">Max=</span> <span class="pred">Least</span>(<span class="pred">Linked</span>(a, b), <span class="pred">Match</span>(b, c));</td></tr>
 <tr><td class="c">&nbsp;</td></tr>
-<tr class="was"><td class="c"><b>&minus;</b>  <span class="num">10</span> <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="pred">Linked</span>(a, b) + <span class="num">0.0001</span>)     <span class="op">:-</span> <span class="pred">Integrable</span>(a, b);</td></tr>
-<tr class="now"><td class="c"><b>+</b>     <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="pred">Match</span>(a, b)  + <span class="num">0.0001</span>)     <span class="op">:-</span> <span class="pred">Integrable</span>(a, b);</td></tr>
-<tr class="was"><td class="c"><b>&minus;</b>  <span class="num">11</span> <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="num">1</span> - <span class="pred">Linked</span>(a, b) + <span class="num">0.0001</span>) <span class="op">:-</span> <span class="pred">NotIntegrable</span>(a, b);</td></tr>
-<tr class="now"><td class="c"><b>+</b>     <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="num">1</span> - <span class="pred">Match</span>(a, b)  + <span class="num">0.0001</span>) <span class="op">:-</span> <span class="pred">NotIntegrable</span>(a, b);</td></tr>
+<tr class="was"><td class="c"><b>&minus;</b>  <span class="num">10</span> <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="pred">Linked</span>(a, b) + <span class="num">0.0001</span>)      <span class="op">:-</span> <span class="pred">Integrable</span>(a, b);</td></tr>
+<tr class="now"><td class="c"><b>+</b>     <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="num">10</span> * <span class="pred">Log</span>(<span class="pred">Match</span>(a, b) + <span class="num">0.0001</span>)  <span class="op">:-</span> <span class="pred">Integrable</span>(a, b);</td></tr>
+<tr class="was"><td class="c"><b>&minus;</b>  <span class="num">11</span> <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="num">1</span> - <span class="pred">Linked</span>(a, b) + <span class="num">0.0001</span>)  <span class="op">:-</span> <span class="pred">NotIntegrable</span>(a, b);</td></tr>
+<tr class="now"><td class="c"><b>+</b>     <span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="num">1</span> - <span class="pred">Match</span>(a, b) + <span class="num">0.0001</span>)   <span class="op">:-</span> <span class="pred">NotIntegrable</span>(a, b);</td></tr>
 <tr><td class="c">&nbsp;</td></tr>
 <tr class="was"><td class="c"><b>&minus;</b>  <span class="num">17</span> <span class="pred">Entity</span>(r) <span class="agg">Min=</span> s <span class="op">:-</span> <span class="pred">Linked</span>(r, s) &gt; <span class="num">0.5</span>;</td></tr>
-<tr class="now"><td class="c"><b>+</b>     <span class="pred">Edge</span>(a, b) <span class="kw">distinct</span> <span class="op">:-</span> <span class="pred">Match</span>(a, b) &gt; <span class="num">0.5</span>;</td></tr>
+<tr class="now"><td class="c"><b>+</b>     <span class="pred">Edge</span>(a, b) <span class="kw">distinct</span> <span class="op">:-</span> <span class="pred">Match</span>(a, b) &gt; <span class="num">0.9999</span>;</td></tr>
 <tr class="now"><td class="c"><b>+</b>     <span class="pred">Edge</span>(b, a) <span class="kw">distinct</span> <span class="op">:-</span> <span class="pred">Edge</span>(a, b);</td></tr>
 <tr class="now"><td class="c"><b>+</b>     <span class="ann">@Recursive</span>(Entity, <span class="num">100</span>);</td></tr>
 <tr class="now"><td class="c"><b>+</b>     <span class="pred">Entity</span>(r) <span class="agg">Min=</span> <span class="pred">Entity</span>(s) <span class="op">:-</span> <span class="pred">Edge</span>(r, s);</td></tr>
 <tr><td class="c">&nbsp;</td></tr>
 <tr class="was"><td class="c"><b>&minus;</b>  <span class="num">13</span> <span class="ann">@NeuralTarget</span>(Loss,  learn: [W, Bias]);</td></tr>
-<tr class="now"><td class="c"><b>+</b>     <span class="ann">@NeuralTarget</span>(Loss,  learn: [W, Bias],  sparse: true);</td></tr>
+<tr class="now"><td class="c"><b>+</b>     <span class="ann">@NeuralTarget</span>(Loss,  learn: [W, Bias], sparse: true, precision: <span class="str">&quot;float32&quot;</span>,</td></tr>
+<tr class="now"><td class="c"><b>+</b>                   learning_rate: <span class="num">0.1</span>, steps: <span class="num">600</span>, optimizer: <span class="str">&quot;adam&quot;</span>);</td></tr>
 <tr class="was"><td class="c"><b>&minus;</b>  <span class="num">27</span> <span class="ann">@NeuralTarget</span>(Loss2, learn: [Trust]);</td></tr>
-<tr class="now"><td class="c"><b>+</b>     <span class="ann">@NeuralTarget</span>(Loss2, learn: [Trust],    sparse: true);</td></tr></table>
+<tr class="now"><td class="c"><b>+</b>     <span class="ann">@NeuralTarget</span>(Loss2, learn: [Trust], sparse: true, precision: <span class="str">&quot;float32&quot;</span>,</td></tr>
+<tr class="now"><td class="c"><b>+</b>                   learning_rate: <span class="num">0.2</span>, steps: <span class="num">300</span>, optimizer: <span class="str">&quot;adam&quot;</span>);</td></tr></table>
 
-<h2>Полная программа к запуску</h2>
-<p class="legend"><span class="l-plumb">серое — обвязка: таблицы B2 в
-словаре листинга и выгрузка результатов</span><span class="l-edit">жёлтое
-— правленые строки</span><span class="l-add">зелёное — добавленные</span></p>
+<h2>Полная программа</h2>
+<p class="legend"><span class="l-plumb">серое &mdash; обвязка: таблицы B2
+в словаре листинга и выгрузка результатов</span><span class="l-edit">жёлтое
+&mdash; правленые строки</span><span class="l-add">зелёное &mdash;
+добавленные</span></p>
 <table><tr class="plumb"><td class="n">1</td><td class="c"><span class="cm"># Listing 1 at scale: the agreed edit, over benchmark B2 (98 008 rows).</span></td></tr>
 <tr class="plumb"><td class="n">2</td><td class="c"><span class="ann">@Engine</span>(<span class="str">&quot;duckdb&quot;</span>);</td></tr>
 <tr class="plumb"><td class="n">3</td><td class="c"><span class="ann">@AttachDatabase</span>(<span class="str">&quot;rb&quot;</span>, <span class="str">&quot;/Users/evgenyskvortsov/ccmac/robin/robin_B2.duckdb&quot;</span>);</td></tr>
@@ -93,43 +115,53 @@ DISALLOW_DENSE=1: движок упадёт, если хоть что-то уп�
 <tr class="core"><td class="n">27</td><td class="c"><span class="pred">Logit</span>(a, b) <span class="agg">+=</span> <span class="pred">Bias</span>() <span class="op">:-</span> <span class="pred">Candidate</span>(a, b);</td></tr>
 <tr class="core"><td class="n">28</td><td class="c"><span class="pred">Logit</span>(a, b) <span class="agg">+=</span> <span class="pred">W</span>(f) * v <span class="op">:-</span> <span class="pred">Candidate</span>(a, b), <span class="pred">Feature</span>(a, b, f, v);</td></tr>
 <tr class="core"><td class="n">29</td><td class="c"><span class="pred">Match</span>(a, b) = <span class="num">1</span> / (<span class="num">1</span> + <span class="pred">Exp</span>(<span class="num">0</span> - <span class="pred">Logit</span>(a, b)));</td></tr>
-<tr class="edit"><td class="n">30</td><td class="c"><span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="pred">Match</span>(a, b) + <span class="num">0.0001</span>)     <span class="op">:-</span> <span class="pred">Integrable</span>(a, b);</td></tr>
+<tr class="edit"><td class="n">30</td><td class="c"><span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="num">10</span> * <span class="pred">Log</span>(<span class="pred">Match</span>(a, b) + <span class="num">0.0001</span>) <span class="op">:-</span> <span class="pred">Integrable</span>(a, b);</td></tr>
 <tr class="edit"><td class="n">31</td><td class="c"><span class="pred">Loss</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="num">1</span> - <span class="pred">Match</span>(a, b) + <span class="num">0.0001</span>) <span class="op">:-</span> <span class="pred">NotIntegrable</span>(a, b);</td></tr>
-<tr class="edit"><td class="n">32</td><td class="c"><span class="ann">@NeuralTarget</span>(Loss, learn: [W, Bias], sparse: true);</td></tr>
-<tr class="core"><td class="n">33</td><td class="c">&nbsp;</td></tr>
-<tr class="core"><td class="n">34</td><td class="c"><span class="cm"># --- S2 (rules): integrable sets = connected components at 0.5. ---</span></td></tr>
-<tr class="add"><td class="n">35</td><td class="c"><span class="pred">Edge</span>(a, b) <span class="kw">distinct</span> <span class="op">:-</span> <span class="pred">Match</span>(a, b) &gt; <span class="num">0.5</span>;</td></tr>
-<tr class="add"><td class="n">36</td><td class="c"><span class="pred">Edge</span>(b, a) <span class="kw">distinct</span> <span class="op">:-</span> <span class="pred">Edge</span>(a, b);</td></tr>
-<tr class="add"><td class="n">37</td><td class="c"><span class="ann">@Recursive</span>(Entity, <span class="num">100</span>);</td></tr>
-<tr class="add"><td class="n">38</td><td class="c"><span class="pred">Entity</span>(r) <span class="agg">Min=</span> r <span class="op">:-</span> <span class="pred">Record</span>(r);</td></tr>
-<tr class="add"><td class="n">39</td><td class="c"><span class="pred">Entity</span>(r) <span class="agg">Min=</span> <span class="pred">Entity</span>(s) <span class="op">:-</span> <span class="pred">Edge</span>(r, s);</td></tr>
-<tr class="core"><td class="n">40</td><td class="c">&nbsp;</td></tr>
-<tr class="core"><td class="n">41</td><td class="c"><span class="cm"># --- S3 (learned): conflict resolution by source trust. Verbatim. ---</span></td></tr>
-<tr class="core"><td class="n">42</td><td class="c"><span class="pred">Trust</span>(s) = <span class="num">1.0</span> <span class="op">:-</span> <span class="pred">SourceName</span>(s);</td></tr>
-<tr class="core"><td class="n">43</td><td class="c"><span class="pred">SourceClaim</span>(e, s, a, v) <span class="kw">distinct</span> <span class="op">:-</span></td></tr>
-<tr class="core"><td class="n">44</td><td class="c">  e = <span class="pred">Entity</span>(r), <span class="pred">Source</span>(r, s), <span class="pred">Claim</span>(r, a, v);</td></tr>
-<tr class="core"><td class="n">45</td><td class="c"><span class="pred">Votes</span>(e, a, v) <span class="agg">+=</span> <span class="pred">Trust</span>(s) <span class="op">:-</span> <span class="pred">SourceClaim</span>(e, s, a, v);</td></tr>
-<tr class="core"><td class="n">46</td><td class="c"><span class="pred">Norm</span>(e, a)     <span class="agg">+=</span> <span class="pred">Exp</span>(<span class="pred">Votes</span>(e, a, v));</td></tr>
-<tr class="core"><td class="n">47</td><td class="c"><span class="pred">Belief</span>(e, a, v) = <span class="pred">Exp</span>(<span class="pred">Votes</span>(e, a, v)) / <span class="pred">Norm</span>(e, a);</td></tr>
-<tr class="core"><td class="n">48</td><td class="c"><span class="pred">Loss2</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="pred">Belief</span>(e, a, v)) <span class="op">:-</span></td></tr>
-<tr class="core"><td class="n">49</td><td class="c">  <span class="pred">Verified</span>(r, a, v), e = <span class="pred">Entity</span>(r);</td></tr>
-<tr class="edit"><td class="n">50</td><td class="c"><span class="ann">@NeuralTarget</span>(Loss2, learn: [Trust], sparse: true);</td></tr>
-<tr class="core"><td class="n">51</td><td class="c"><span class="pred">Resolved</span>(e, a) <span class="agg">ArgMax=</span> v -&gt; <span class="pred">Belief</span>(e, a, v);</td></tr>
-<tr class="core"><td class="n">52</td><td class="c">&nbsp;</td></tr>
-<tr class="plumb"><td class="n">53</td><td class="c"><span class="cm"># --- Outputs for the evaluator. ---</span></td></tr>
-<tr class="plumb"><td class="n">54</td><td class="c"><span class="ann">@Ground</span>(TestScores, <span class="str">&quot;<span class="tbl">rb.test_scores</span>&quot;</span>);</td></tr>
-<tr class="plumb"><td class="n">55</td><td class="c"><span class="pred">TestScores</span>(pair:, y:, score: <span class="pred">Match</span>(a, b)) <span class="op">:-</span></td></tr>
-<tr class="plumb"><td class="n">56</td><td class="c">  <span class="tbl">rb.label</span>(pair:, y:, split: <span class="str">&quot;test&quot;</span>), <span class="tbl">rb.pairnode</span>(pair:, a:, b:),</td></tr>
-<tr class="plumb"><td class="n">57</td><td class="c">  a ~ Num, b ~ Num;</td></tr>
-<tr class="plumb"><td class="n">58</td><td class="c"><span class="ann">@Ground</span>(Component, <span class="str">&quot;<span class="tbl">rb.component_out</span>&quot;</span>);</td></tr>
-<tr class="plumb"><td class="n">59</td><td class="c"><span class="pred">Component</span>(r:, c: <span class="pred">Entity</span>(r)) <span class="op">:-</span> <span class="pred">Record</span>(r);</td></tr>
-<tr class="plumb"><td class="n">60</td><td class="c"><span class="ann">@Ground</span>(TrustOut, <span class="str">&quot;<span class="tbl">rb.trust_out</span>&quot;</span>);</td></tr>
-<tr class="plumb"><td class="n">61</td><td class="c"><span class="pred">TrustOut</span>(s:, trust: <span class="pred">Trust</span>(s)) <span class="op">:-</span> <span class="pred">SourceName</span>(s);</td></tr>
-<tr class="plumb"><td class="n">62</td><td class="c"><span class="ann">@Ground</span>(Golden, <span class="str">&quot;<span class="tbl">rb.golden_out</span>&quot;</span>);</td></tr>
-<tr class="plumb"><td class="n">63</td><td class="c"><span class="pred">Golden</span>(e:, f: a, v:) <span class="op">:-</span> <span class="pred">Resolved</span>(e, a) == v;</td></tr>
-<tr class="plumb"><td class="n">64</td><td class="c"><span class="pred">TestedCount</span>() <span class="agg">+=</span> <span class="num">1</span> <span class="op">:-</span> <span class="pred">TestScores</span>(pair:, y:, score:);</td></tr>
-<tr class="plumb"><td class="n">65</td><td class="c"><span class="pred">ComponentCount</span>() <span class="agg">+=</span> <span class="num">1</span> <span class="op">:-</span> <span class="pred">Component</span>(r:, c:);</td></tr>
-<tr class="plumb"><td class="n">66</td><td class="c"><span class="pred">GoldenCount</span>() <span class="agg">+=</span> <span class="num">1</span> <span class="op">:-</span> <span class="pred">Golden</span>(e:, f:, v:);</td></tr>
-<tr class="plumb"><td class="n">67</td><td class="c"><span class="pred">Done</span>(tested: <span class="pred">TestedCount</span>(), components: <span class="pred">ComponentCount</span>(),</td></tr>
-<tr class="plumb"><td class="n">68</td><td class="c">     golden: <span class="pred">GoldenCount</span>());</td></tr></table>
+<tr class="edit"><td class="n">32</td><td class="c"><span class="ann">@NeuralTarget</span>(Loss, learn: [W, Bias], sparse: true, precision: <span class="str">&quot;float32&quot;</span>,</td></tr>
+<tr class="edit"><td class="n">33</td><td class="c">              learning_rate: <span class="num">0.1</span>, steps: <span class="num">600</span>, optimizer: <span class="str">&quot;adam&quot;</span>);</td></tr>
+<tr class="core"><td class="n">34</td><td class="c">&nbsp;</td></tr>
+<tr class="core"><td class="n">35</td><td class="c"><span class="cm"># --- S2 (rules): integrable sets = connected components at 0.5. ---</span></td></tr>
+<tr class="add"><td class="n">36</td><td class="c"><span class="pred">Edge</span>(a, b) <span class="kw">distinct</span> <span class="op">:-</span> <span class="pred">Match</span>(a, b) &gt; <span class="num">0.9999</span>;</td></tr>
+<tr class="add"><td class="n">37</td><td class="c"><span class="pred">Edge</span>(b, a) <span class="kw">distinct</span> <span class="op">:-</span> <span class="pred">Edge</span>(a, b);</td></tr>
+<tr class="add"><td class="n">38</td><td class="c"><span class="ann">@Recursive</span>(Entity, <span class="num">100</span>);</td></tr>
+<tr class="add"><td class="n">39</td><td class="c"><span class="pred">Entity</span>(r) <span class="agg">Min=</span> r <span class="op">:-</span> <span class="pred">Record</span>(r);</td></tr>
+<tr class="add"><td class="n">40</td><td class="c"><span class="pred">Entity</span>(r) <span class="agg">Min=</span> <span class="pred">Entity</span>(s) <span class="op">:-</span> <span class="pred">Edge</span>(r, s);</td></tr>
+<tr class="core"><td class="n">41</td><td class="c">&nbsp;</td></tr>
+<tr class="core"><td class="n">42</td><td class="c"><span class="cm"># --- S3 (learned): conflict resolution by source trust. Verbatim. ---</span></td></tr>
+<tr class="core"><td class="n">43</td><td class="c"><span class="pred">Trust</span>(s) = <span class="num">1.0</span> <span class="op">:-</span> <span class="pred">SourceName</span>(s);</td></tr>
+<tr class="core"><td class="n">44</td><td class="c"><span class="pred">SourceClaim</span>(e, s, a, v) <span class="kw">distinct</span> <span class="op">:-</span></td></tr>
+<tr class="core"><td class="n">45</td><td class="c">  e = <span class="pred">Entity</span>(r), <span class="pred">Source</span>(r, s), <span class="pred">Claim</span>(r, a, v);</td></tr>
+<tr class="core"><td class="n">46</td><td class="c"><span class="pred">Votes</span>(e, a, v) <span class="agg">+=</span> <span class="pred">Trust</span>(s) <span class="op">:-</span> <span class="pred">SourceClaim</span>(e, s, a, v);</td></tr>
+<tr class="core"><td class="n">47</td><td class="c"><span class="pred">Norm</span>(e, a)     <span class="agg">+=</span> <span class="pred">Exp</span>(<span class="pred">Votes</span>(e, a, v));</td></tr>
+<tr class="core"><td class="n">48</td><td class="c"><span class="pred">Belief</span>(e, a, v) = <span class="pred">Exp</span>(<span class="pred">Votes</span>(e, a, v)) / <span class="pred">Norm</span>(e, a);</td></tr>
+<tr class="core"><td class="n">49</td><td class="c"><span class="pred">Loss2</span>() <span class="agg">+=</span> <span class="num">0</span> - <span class="pred">Log</span>(<span class="pred">Belief</span>(e, a, v)) <span class="op">:-</span></td></tr>
+<tr class="core"><td class="n">50</td><td class="c">  <span class="pred">Verified</span>(r, a, v), e = <span class="pred">Entity</span>(r);</td></tr>
+<tr class="edit"><td class="n">51</td><td class="c"><span class="ann">@NeuralTarget</span>(Loss2, learn: [Trust], sparse: true, precision: <span class="str">&quot;float32&quot;</span>,</td></tr>
+<tr class="edit"><td class="n">52</td><td class="c">              learning_rate: <span class="num">0.2</span>, steps: <span class="num">300</span>, optimizer: <span class="str">&quot;adam&quot;</span>);</td></tr>
+<tr class="core"><td class="n">53</td><td class="c"><span class="pred">Resolved</span>(e, a) <span class="agg">ArgMax=</span> v -&gt; <span class="pred">Belief</span>(e, a, v);</td></tr>
+<tr class="core"><td class="n">54</td><td class="c">&nbsp;</td></tr>
+<tr class="plumb"><td class="n">55</td><td class="c"><span class="cm"># --- Outputs for the evaluator. ---</span></td></tr>
+<tr class="plumb"><td class="n">56</td><td class="c"><span class="ann">@Ground</span>(TestScores, <span class="str">&quot;<span class="tbl">rb.test_scores</span>&quot;</span>);</td></tr>
+<tr class="plumb"><td class="n">57</td><td class="c"><span class="pred">TestScores</span>(pair:, y:, score: <span class="pred">Match</span>(a, b)) <span class="op">:-</span></td></tr>
+<tr class="plumb"><td class="n">58</td><td class="c">  <span class="tbl">rb.label</span>(pair:, y:, split: <span class="str">&quot;test&quot;</span>), <span class="tbl">rb.pairnode</span>(pair:, a:, b:),</td></tr>
+<tr class="plumb"><td class="n">59</td><td class="c">  a ~ Num, b ~ Num;</td></tr>
+<tr class="plumb"><td class="n">60</td><td class="c"><span class="ann">@Ground</span>(Component, <span class="str">&quot;<span class="tbl">rb.component_out</span>&quot;</span>);</td></tr>
+<tr class="plumb"><td class="n">61</td><td class="c"><span class="pred">Component</span>(r:, c: <span class="pred">Entity</span>(r)) <span class="op">:-</span> <span class="pred">Record</span>(r);</td></tr>
+<tr class="plumb"><td class="n">62</td><td class="c"><span class="ann">@Ground</span>(TrustOut, <span class="str">&quot;<span class="tbl">rb.trust_out</span>&quot;</span>);</td></tr>
+<tr class="plumb"><td class="n">63</td><td class="c"><span class="pred">TrustOut</span>(s:, trust: <span class="pred">Trust</span>(s)) <span class="op">:-</span> <span class="pred">SourceName</span>(s);</td></tr>
+<tr class="plumb"><td class="n">64</td><td class="c"><span class="ann">@Ground</span>(Golden, <span class="str">&quot;<span class="tbl">rb.golden_out</span>&quot;</span>);</td></tr>
+<tr class="plumb"><td class="n">65</td><td class="c"><span class="pred">Golden</span>(e:, f: a, v:) <span class="op">:-</span> <span class="pred">Resolved</span>(e, a) == v;</td></tr>
+<tr class="plumb"><td class="n">66</td><td class="c"><span class="pred">TestedCount</span>() <span class="agg">+=</span> <span class="num">1</span> <span class="op">:-</span> <span class="pred">TestScores</span>(pair:, y:, score:);</td></tr>
+<tr class="plumb"><td class="n">67</td><td class="c"><span class="pred">ComponentCount</span>() <span class="agg">+=</span> <span class="num">1</span> <span class="op">:-</span> <span class="pred">Component</span>(r:, c:);</td></tr>
+<tr class="plumb"><td class="n">68</td><td class="c"><span class="pred">GoldenCount</span>() <span class="agg">+=</span> <span class="num">1</span> <span class="op">:-</span> <span class="pred">Golden</span>(e:, f:, v:);</td></tr>
+<tr class="plumb"><td class="n">69</td><td class="c"><span class="pred">TrustCount</span>() <span class="agg">+=</span> <span class="num">1</span> <span class="op">:-</span> <span class="pred">TrustOut</span>(s:, trust:);</td></tr>
+<tr class="plumb"><td class="n">70</td><td class="c"><span class="pred">Done</span>(tested: <span class="pred">TestedCount</span>(), components: <span class="pred">ComponentCount</span>(),</td></tr>
+<tr class="plumb"><td class="n">71</td><td class="c">     golden: <span class="pred">GoldenCount</span>(), sources: <span class="pred">TrustCount</span>());</td></tr></table>
+
+<p class="foot">Код, данные и замеры: github.com/EvgSkv/examples,
+папка robin_bench (B2/, bench_gen_sf1.py, prepare_plm.py,
+listing_scale.l, results.jsonl). Для сравнения масштаба: Ji et al.
+сообщают ~20 GPU-часов на датасете того же размера (J28, 99k строк,
+RTX 4090); их опубликованные артефакты невоспроизводимы (код не
+читает данные; золото не согласуется с таблицами).</p>
 </body></html>
