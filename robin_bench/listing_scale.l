@@ -32,7 +32,7 @@ Loss() += 0 - Log(1 - Match(a, b) + 0.0001) :- NotIntegrable(a, b);
 @NeuralTarget(Loss, learn: [W, Bias], sparse: true, precision: "float32",
               learning_rate: 0.1, steps: 600, optimizer: "adam");
 
-# --- S2 (rules): integrable sets = connected components at 0.5. ---
+# --- S2 (rules): integrable sets = connected components of strong matches. ---
 Edge(a, b) distinct :- Match(a, b) > 0.9999;
 Edge(b, a) distinct :- Edge(a, b);
 @Recursive(Entity, 100);
